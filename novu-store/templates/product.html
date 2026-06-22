@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Product — Novu Store</title>
+  <link rel="stylesheet" href="/static/css/main.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="logo">Novu Store</a>
+    <div class="nav-links">
+      <a href="/shop">Shop</a>
+      <a href="/cart" class="cart-link">Cart <span id="cart-count" class="cart-badge">0</span></a>
+    </div>
+  </nav>
+
+  <div class="product-detail-layout">
+    <button class="btn-secondary back-btn" onclick="history.back()">← Back</button>
+
+    <div class="product-detail" id="product-detail">
+      <div class="product-images">
+        <img id="main-image" src="" alt="" />
+      </div>
+
+      <div class="product-detail-info">
+        <span id="product-category" class="category-tag"></span>
+        <h1 id="product-name"></h1>
+
+        <div class="product-rating" id="product-rating"></div>
+
+        <div class="product-price-block">
+          <span class="price" id="product-price"></span>
+          <span class="original-price" id="product-original-price"></span>
+          <span class="discount-badge" id="discount-badge"></span>
+        </div>
+
+        <p class="product-description" id="product-description"></p>
+
+        <div class="quantity-selector">
+          <button onclick="changeQty(-1)">−</button>
+          <span id="qty-display">1</span>
+          <button onclick="changeQty(1)">+</button>
+        </div>
+
+        <button class="btn-primary btn-large" id="add-to-cart-btn">Add to Cart</button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('specs')">Specifications</button>
+      <button class="tab-btn" onclick="switchTab('reviews')">Reviews</button>
+      <button class="tab-btn" onclick="switchTab('shipping')">Shipping & Returns</button>
+    </div>
+
+    <div id="tab-specs" class="tab-content active">
+      <table class="specs-table" id="specs-table"></table>
+    </div>
+
+    <div id="tab-reviews" class="tab-content">
+      <div id="reviews-list"></div>
+    </div>
+
+    <div id="tab-shipping" class="tab-content">
+      <div class="shipping-info">
+        <h3>Shipping</h3>
+        <p>Free standard shipping on all orders over £40. Orders dispatched within 1-2 business days.</p>
+        <h3>Returns</h3>
+        <p>We offer a 30-day hassle-free return policy. Items must be unused and in original packaging.</p>
+        <h3>Support</h3>
+        <p>Contact us at support@novustore.com for any queries.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>© 2024 Novu Store. All rights reserved.</p>
+  </footer>
+
+  <script src="/static/js/session.js"></script>
+  <script src="/static/js/cart.js"></script>
+  <script src="/static/js/tracker.js"></script>
+  <script>
+    const productId = parseInt(window.location.pathname.split('/').pop());
+    let qty = 1;
+    let product = null;
+
+    async function loadProduct() {
+      const res = await fetch(`/api/products/${productId}`);
+      product = await res.json();
+
+      document.title = product.name + ' — Novu Store';
+      document.getElementById('main-image').src = product.image_url;
+      document.getElementById('main-image').alt = product.name;
+      document.getElementById('product-name').textContent = product.name;
+      document.getElementById('product-category').textContent = product.category;
+      document.getElementById('product-price').textContent = '£' + product.price.toFixed(2);
+      document.getElementById('product-description').textContent = product.description;
+
+      if (product.original_price) {
+        document.getElementById('product-original-price').textContent = '£' + product.original_price.toFixed(2);
+        const discount = Math.round((1 - product.price / product.original_price) * 100);
+        document.getElementById('discount-badge').textContent = `-${discount}%`;
+      }
+
+      const rating = product.rating;
+      document.getElementById('product-rating').innerHTML =
+        '★'.repeat(Math.round(rating)) + '☆'.repeat(5 - Math.round(rating)) +
+        ` <span>(${product.review_count} reviews)</span>`;
+
+      // Specs table
+      const specs = product.specs || {};
+      const table = document.getElementById('specs-table');
+      table.innerHTML = Object.entries(specs).map(([k, v]) =>
+        `<tr><td class="spec-key">${k.replace(/_/g, ' ')}</td><td>${v}</td></tr>`
+      ).join('');
+
+      document.getElementById('add-to-cart-btn').onclick = () => {
+        addToCart(product.id, product.name, qty);
+        trackEvent('click', { target: 'add-to-cart', product_id: product.id });
+      };
+
+      trackEvent('dwell', { element: 'product-detail', product_id: productId });
+    }
+
+    async function loadReviews() {
+      const res = await fetch(`/api/products/${productId}/reviews`);
+      const reviews = await res.json();
+      const list = document.getElementById('reviews-list');
+      if (reviews.length === 0) {
+        list.innerHTML = '<p>No reviews yet.</p>';
+        return;
+      }
+      list.innerHTML = reviews.map(r => `
+        <div class="review-card">
+          <div class="review-header">
+            <strong>${r.author}</strong>
+            <span class="review-rating">${'★'.repeat(Math.round(r.rating))}${'☆'.repeat(5 - Math.round(r.rating))}</span>
+            <span class="review-date">${r.date}</span>
+            ${r.verified ? '<span class="verified-badge">✓ Verified</span>' : ''}
+          </div>
+          <h4>${r.title}</h4>
+          <p>${r.body}</p>
+        </div>
+      `).join('');
+      trackEvent('dwell', { element: 'reviews', product_id: productId });
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      event.target.classList.add('active');
+      if (tab === 'reviews') loadReviews();
+      trackEvent('click', { target: tab + '-tab', product_id: productId });
+    }
+
+    function changeQty(delta) {
+      qty = Math.max(1, qty + delta);
+      document.getElementById('qty-display').textContent = qty;
+    }
+
+    loadProduct();
+  </script>
+  <script src="/static/js/reframe-sdk.js"></script>
+</body>
+</html>

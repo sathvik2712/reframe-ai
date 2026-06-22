@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Checkout — Novu Store</title>
+  <link rel="stylesheet" href="/static/css/main.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="logo">Novu Store</a>
+    <div class="nav-links">
+      <a href="/shop">Shop</a>
+      <a href="/cart" class="cart-link">Cart <span id="cart-count" class="cart-badge">0</span></a>
+    </div>
+  </nav>
+
+  <div class="page-layout">
+    <h1>Checkout</h1>
+
+    <div class="checkout-layout">
+      <div class="checkout-form">
+        <h3>Delivery Details</h3>
+
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" id="name" placeholder="John Smith" />
+        </div>
+
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" id="email" placeholder="john@example.com" />
+        </div>
+
+        <div class="form-group">
+          <label>Delivery Address</label>
+          <textarea id="address" rows="3" placeholder="123 Main Street, London, EC1A 1BB"></textarea>
+        </div>
+
+        <h3 style="margin-top:2rem;">Payment Details</h3>
+        <div class="form-group">
+          <label>Card Number</label>
+          <input type="text" placeholder="4242 4242 4242 4242" maxlength="19" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Expiry</label>
+            <input type="text" placeholder="MM/YY" maxlength="5" />
+          </div>
+          <div class="form-group">
+            <label>CVV</label>
+            <input type="text" placeholder="123" maxlength="3" />
+          </div>
+        </div>
+
+        <button class="btn-primary btn-large" onclick="placeOrder()">
+          Place Order
+        </button>
+      </div>
+
+      <div class="cart-summary">
+        <h3>Order Summary</h3>
+        <div id="checkout-items"></div>
+        <hr/>
+        <div class="summary-row total">
+          <span>Total</span>
+          <span id="checkout-total">£0.00</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>© 2024 Novu Store. All rights reserved.</p>
+  </footer>
+
+  <script src="/static/js/session.js"></script>
+  <script src="/static/js/cart.js"></script>
+  <script src="/static/js/tracker.js"></script>
+  <script>
+    async function loadOrderSummary() {
+      const sessionId = getSessionId();
+      const res = await fetch(`/api/cart/${sessionId}`);
+      const data = await res.json();
+
+      const container = document.getElementById('checkout-items');
+      container.innerHTML = data.items.map(item => `
+        <div class="summary-row">
+          <span>${item.name} x${item.quantity}</span>
+          <span>£${item.subtotal.toFixed(2)}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('checkout-total').textContent = '£' + data.total.toFixed(2);
+      document.getElementById('cart-count').textContent = data.count;
+    }
+
+    async function placeOrder() {
+      const name = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const address = document.getElementById('address').value.trim();
+
+      if (!name || !email || !address) {
+        alert('Please fill in all delivery details.');
+        return;
+      }
+
+      const sessionId = getSessionId();
+
+      try {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            session_id: sessionId,
+            name,
+            email,
+            address
+          })
+        });
+
+        const order = await res.json();
+
+        if (res.ok) {
+          trackEvent('navigate', { to: 'order_confirmed', order_id: order.order_id });
+          localStorage.setItem('last_order', JSON.stringify(order));
+          window.location.href = '/order-confirmed';
+        } else {
+          alert('Error placing order: ' + (order.detail || 'Unknown error'));
+        }
+      } catch (err) {
+        alert('Something went wrong. Please try again.');
+      }
+    }
+
+    loadOrderSummary();
+  </script>
+  <script src="/static/js/reframe-sdk.js"></script>
+</body>
+</html>

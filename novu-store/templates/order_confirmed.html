@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Order Confirmed — Novu Store</title>
+  <link rel="stylesheet" href="/static/css/main.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="logo">Novu Store</a>
+    <div class="nav-links">
+      <a href="/shop">Shop</a>
+      <a href="/cart" class="cart-link">Cart <span id="cart-count" class="cart-badge">0</span></a>
+    </div>
+  </nav>
+
+  <div class="page-layout">
+    <div class="confirmed-container">
+      <div class="confirmed-icon">✅</div>
+      <h1>Order Confirmed!</h1>
+      <p class="confirmed-subtitle">Thank you for your purchase. Your order is on its way.</p>
+
+      <div class="order-summary-box" id="order-summary-box"></div>
+
+      <div class="confirmed-actions">
+        <a href="/shop" class="btn-primary">Continue Shopping</a>
+        <a href="/" class="btn-secondary">Back to Home</a>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>© 2024 Novu Store. All rights reserved.</p>
+  </footer>
+
+  <script src="/static/js/session.js"></script>
+  <script src="/static/js/cart.js"></script>
+  <script>
+    function loadOrderSummary() {
+      const order = JSON.parse(localStorage.getItem('last_order') || '{}');
+      const box = document.getElementById('order-summary-box');
+
+      if (!order.order_id) {
+        box.innerHTML = '<p>No order details found.</p>';
+        return;
+      }
+
+      box.innerHTML = `
+        <h3>Order #${order.order_id}</h3>
+        <div class="order-items">
+          ${order.items.map(item => `
+            <div class="summary-row">
+              <span>${item.name} x${item.quantity}</span>
+              <span>£${item.subtotal.toFixed(2)}</span>
+            </div>
+          `).join('')}
+        </div>
+        <hr/>
+        <div class="summary-row total">
+          <span>Total Paid</span>
+          <span>£${order.total.toFixed(2)}</span>
+        </div>
+        <p class="delivery-note">📦 Estimated delivery: 3-5 business days</p>
+      `;
+
+      // Clear cart badge
+      document.getElementById('cart-count').textContent = '0';
+      // Clear last order from storage after showing
+      setTimeout(() => localStorage.removeItem('last_order'), 5000);
+    }
+
+    loadOrderSummary();
+  </script>
+  <script src="/static/js/reframe-sdk.js"></script>
+</body>
+</html>

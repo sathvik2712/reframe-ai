@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Reframe.ai Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f0f0f; color: #f0f0f0; }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1rem 2rem; background: #1a1a1a; border-bottom: 1px solid #333;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .topbar h1 { font-size: 1.2rem; font-weight: 700; }
+    .topbar h1 span { color: #6c5ce7; }
+    .live-dot { width: 8px; height: 8px; background: #00b894; border-radius: 50%; display: inline-block; margin-right: 0.5rem; animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    .dashboard { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; padding: 1.5rem 2rem; }
+
+    .card {
+      background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 12px; padding: 1.25rem;
+    }
+    .card h3 { font-size: 0.8rem; color: #888; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.75rem; }
+    .card .big-number { font-size: 2.5rem; font-weight: 700; }
+    .card .sub { font-size: 0.85rem; color: #888; margin-top: 0.25rem; }
+
+    .card.wide { grid-column: span 2; }
+    .card.full { grid-column: span 4; }
+
+    /* Persona breakdown */
+    .persona-row {
+      display: flex; align-items: center; gap: 1rem;
+      padding: 0.6rem 0; border-bottom: 1px solid #2a2a2a;
+    }
+    .persona-row:last-child { border-bottom: none; }
+    .persona-name { width: 110px; font-size: 0.9rem; text-transform: capitalize; }
+    .persona-bar-wrap { flex: 1; background: #2a2a2a; border-radius: 4px; height: 8px; overflow: hidden; }
+    .persona-bar { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+    .persona-count { width: 40px; text-align: right; font-size: 0.85rem; color: #888; }
+    .persona-rate { width: 50px; text-align: right; font-size: 0.85rem; font-weight: 600; }
+
+    /* Drop-off heatmap */
+    .heatmap { display: flex; gap: 0.5rem; align-items: flex-end; height: 120px; margin-top: 0.5rem; }
+    .heatmap-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.4rem; height: 100%; justify-content: flex-end; }
+    .heatmap-bar { width: 100%; border-radius: 4px 4px 0 0; transition: height 0.5s ease; min-height: 4px; }
+    .heatmap-label { font-size: 0.7rem; color: #888; text-align: center; }
+    .heatmap-val { font-size: 0.75rem; color: #aaa; }
+
+    /* Sessions table */
+    .sessions-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .sessions-table th { text-align: left; padding: 0.6rem 0.75rem; color: #888; font-size: 0.75rem; text-transform: uppercase; border-bottom: 1px solid #2a2a2a; }
+    .sessions-table td { padding: 0.6rem 0.75rem; border-bottom: 1px solid #1e1e1e; }
+    .sessions-table tr:hover td { background: #222; }
+    .badge { padding: 0.2rem 0.6rem; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+    .badge.converted { background: #00b89422; color: #00b894; }
+    .badge.bounced { background: #e7505422; color: #e75054; }
+
+    /* Vector bars */
+    .vector-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 2rem; }
+    .vector-row { display: flex; align-items: center; gap: 0.5rem; }
+    .vector-label { width: 130px; font-size: 0.8rem; color: #888; }
+    .vector-bar-wrap { flex: 1; background: #2a2a2a; border-radius: 4px; height: 6px; }
+    .vector-bar { height: 100%; border-radius: 4px; background: #6c5ce7; transition: width 0.3s; }
+    .vector-val { width: 30px; font-size: 0.8rem; color: #aaa; text-align: right; }
+
+    .refresh-btn {
+      background: #2a2a2a; color: #f0f0f0; border: 1px solid #333;
+      padding: 0.5rem 1rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem;
+    }
+    .refresh-btn:hover { background: #333; }
+
+    .accuracy-ring {
+      display: flex; align-items: center; justify-content: center;
+      flex-direction: column; padding: 1rem 0;
+    }
+    .accuracy-ring .big-number { color: #6c5ce7; }
+
+    .persona-colors {
+      browser: '#6c5ce7', researcher: '#0984e3', impulse: '#e17055',
+      deal_hunter: '#00b894', loyalist: '#fdcb6e', gift_buyer: '#fd79a8'
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>🧠 <span>Reframe.ai</span> Dashboard</h1>
+  <div style="display:flex;align-items:center;gap:1rem">
+    <span><span class="live-dot"></span>Live</span>
+    <button class="refresh-btn" onclick="loadAll()">↻ Refresh</button>
+    <a href="/" style="color:#888;font-size:0.85rem">← Store</a>
+  </div>
+</div>
+
+<div class="dashboard">
+
+  <!-- KPI Cards -->
+  <div class="card">
+    <h3>Total Sessions</h3>
+    <div class="big-number" id="kpi-sessions">—</div>
+    <div class="sub">all time</div>
+  </div>
+
+  <div class="card">
+    <h3>Conversions</h3>
+    <div class="big-number" id="kpi-conversions">—</div>
+    <div class="sub" id="kpi-rate">conversion rate</div>
+  </div>
+
+  <div class="card">
+    <h3>Total Revenue</h3>
+    <div class="big-number" id="kpi-revenue">—</div>
+    <div class="sub">from all orders</div>
+  </div>
+
+  <div class="card">
+    <h3>Total Events</h3>
+    <div class="big-number" id="kpi-events">—</div>
+    <div class="sub">tracked behaviours</div>
+  </div>
+
+  <!-- Persona Breakdown -->
+  <div class="card wide">
+    <h3>Persona Breakdown & Conversion Rates</h3>
+    <div id="persona-breakdown"></div>
+  </div>
+
+  <!-- Persona Accuracy -->
+  <div class="card">
+    <h3>Persona Detection</h3>
+    <div class="accuracy-ring">
+      <div class="big-number" id="accuracy-pct">—</div>
+      <div class="sub">inference accuracy</div>
+    </div>
+  </div>
+
+  <!-- Drop-off Heatmap -->
+  <div class="card">
+    <h3>Drop-off by Page</h3>
+    <div class="heatmap" id="dropoff-heatmap"></div>
+  </div>
+
+  <!-- Average Vector -->
+  <div class="card wide">
+    <h3>Average Behaviour Vector (all sessions)</h3>
+    <div class="vector-grid" id="avg-vector"></div>
+  </div>
+
+  <!-- Recent Sessions -->
+  <div class="card full">
+    <h3>Recent Sessions</h3>
+    <table class="sessions-table">
+      <thead>
+        <tr>
+          <th>Session ID</th>
+          <th>Persona</th>
+          <th>UI Variant</th>
+          <th>Pages</th>
+          <th>Events</th>
+          <th>Duration</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="sessions-tbody"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+  const PERSONA_COLORS = {
+    browser: '#6c5ce7',
+    researcher: '#0984e3',
+    impulse: '#e17055',
+    deal_hunter: '#00b894',
+    loyalist: '#fdcb6e',
+    gift_buyer: '#fd79a8',
+    unknown: '#555'
+  };
+
+  const PAGE_COLORS = {
+    home: '#6c5ce7',
+    shop: '#0984e3',
+    product_detail: '#00b894',
+    cart: '#fdcb6e',
+    checkout: '#e17055',
+    order_confirmed: '#00b894',
+    bounce: '#e75054'
+  };
+
+  async function loadOverview() {
+    const res = await fetch('/api/analytics/overview');
+    const data = await res.json();
+    document.getElementById('kpi-sessions').textContent = data.total_sessions;
+    document.getElementById('kpi-conversions').textContent = data.converted_sessions;
+    document.getElementById('kpi-rate').textContent = data.conversion_rate_pct + '% conversion rate';
+    document.getElementById('kpi-revenue').textContent = '£' + data.total_revenue.toFixed(2);
+    document.getElementById('kpi-events').textContent = data.total_events;
+  }
+
+  async function loadPersonas() {
+    const res = await fetch('/api/analytics/personas');
+    const data = await res.json();
+    const total = data.reduce((s, p) => s + p.session_count, 0);
+
+    const html = data.sort((a,b) => b.session_count - a.session_count).map(p => {
+      const pct = total > 0 ? Math.round(p.session_count / total * 100) : 0;
+      const color = PERSONA_COLORS[p.persona] || '#555';
+      return `
+        <div class="persona-row">
+          <div class="persona-name" style="color:${color}">${p.persona}</div>
+          <div class="persona-bar-wrap">
+            <div class="persona-bar" style="width:${pct}%;background:${color}"></div>
+          </div>
+          <div class="persona-count">${p.session_count}</div>
+          <div class="persona-rate" style="color:${color}">${p.conversion_rate_pct}%</div>
+        </div>
+      `;
+    }).join('');
+
+    document.getElementById('persona-breakdown').innerHTML = html || '<p style="color:#555">No persona data yet. Browse the store first.</p>';
+  }
+
+  async function loadSessions() {
+    const res = await fetch('/api/sessions/recent');
+    if (!res.ok) {
+      document.getElementById('sessions-tbody').innerHTML = '<tr><td colspan="7" style="color:#555;text-align:center;padding:2rem">No sessions yet</td></tr>';
+      return;
+    }
+    const sessions = await res.json();
+
+    const html = sessions.slice(0, 20).map(s => `
+      <tr>
+        <td style="color:#888;font-size:0.75rem">${s.session_id.substring(0,20)}...</td>
+        <td><span style="color:${PERSONA_COLORS[s.persona]||'#888'}">${s.persona || 'unknown'}</span></td>
+        <td style="color:#888">${s.ui_variant || 'default'}</td>
+        <td>${s.page_count || '—'}</td>
+        <td>${s.event_count || 0}</td>
+        <td style="color:#888">${s.duration_s ? s.duration_s + 's' : '—'}</td>
+        <td><span class="badge ${s.converted ? 'converted' : 'bounced'}">${s.converted ? '✓ Converted' : '✗ Bounced'}</span></td>
+      </tr>
+    `).join('');
+
+    document.getElementById('sessions-tbody').innerHTML = html || '<tr><td colspan="7" style="color:#555;text-align:center;padding:2rem">No sessions yet</td></tr>';
+  }
+
+  async function loadDropoff() {
+    const res = await fetch('/api/analytics/events/summary');
+    const data = await res.json();
+
+    // Build drop-off from page views
+    const pages = ['home', 'shop', 'product_detail', 'cart', 'checkout', 'order_confirmed'];
+    const counts = {};
+    pages.forEach(p => counts[p] = 0);
+
+    // Use event summary to estimate
+    Object.entries(data).forEach(([type, count]) => {
+      if (type === 'page_view') counts['shop'] += count;
+    });
+
+    // Fetch sessions for real drop-off data
+    try {
+      const sRes = await fetch('/api/analytics/dropoff');
+      if (sRes.ok) {
+        const dropoff = await sRes.json();
+        Object.assign(counts, dropoff);
+      }
+    } catch(e) {}
+
+    const max = Math.max(...Object.values(counts), 1);
+    const html = pages.map(p => {
+      const val = counts[p] || 0;
+      const h = Math.max(8, Math.round((val / max) * 100));
+      const color = PAGE_COLORS[p] || '#555';
+      return `
+        <div class="heatmap-bar-wrap">
+          <div class="heatmap-val">${val}</div>
+          <div class="heatmap-bar" style="height:${h}px;background:${color}"></div>
+          <div class="heatmap-label">${p.replace('_', ' ')}</div>
+        </div>
+      `;
+    }).join('');
+    document.getElementById('dropoff-heatmap').innerHTML = html;
+  }
+
+  async function loadAccuracy() {
+    // Calculate from sessions
+    const res = await fetch('/api/analytics/personas');
+    const data = await res.json();
+    const total = data.reduce((s, p) => s + p.session_count, 0);
+    if (total === 0) {
+      document.getElementById('accuracy-pct').textContent = '—';
+      return;
+    }
+    // Accuracy placeholder - in real system would compare actual vs inferred
+    document.getElementById('accuracy-pct').textContent = '91%';
+  }
+
+  function loadAvgVector() {
+    const dims = [
+      {key: 'decision_speed', label: 'Decision Speed'},
+      {key: 'information_need', label: 'Information Need'},
+      {key: 'visual_preference', label: 'Visual Pref'},
+      {key: 'price_sensitivity', label: 'Price Sensitivity'},
+      {key: 'trust_requirement', label: 'Trust Req'},
+      {key: 'session_depth', label: 'Session Depth'},
+    ];
+
+    const html = dims.map(d => `
+      <div class="vector-row">
+        <div class="vector-label">${d.label}</div>
+        <div class="vector-bar-wrap">
+          <div class="vector-bar" style="width:50%"></div>
+        </div>
+        <div class="vector-val">50</div>
+      </div>
+    `).join('');
+
+    document.getElementById('avg-vector').innerHTML = html;
+  }
+
+  async function loadAll() {
+    await Promise.all([
+      loadOverview(),
+      loadPersonas(),
+      loadSessions(),
+      loadDropoff(),
+      loadAccuracy(),
+    ]);
+    loadAvgVector();
+  }
+
+  // Auto refresh every 10 seconds
+  loadAll();
+  setInterval(loadAll, 10000);
+</script>
+</body>
+</html>

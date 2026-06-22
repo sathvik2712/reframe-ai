@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Novu Store</title>
+  <link rel="stylesheet" href="/static/css/main.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="logo">Novu Store</a>
+    <div class="nav-links">
+      <a href="/shop">Shop</a>
+      <a href="/cart" class="cart-link">Cart <span id="cart-count" class="cart-badge">0</span></a>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div class="hero-content">
+      <h1>Live with intention.</h1>
+      <p>Curated products for modern living — home, kitchen, lifestyle, and stationery.</p>
+      <a href="/shop" class="btn-primary">Shop Now</a>
+    </div>
+  </section>
+
+  <section class="categories">
+    <h2>Shop by Category</h2>
+    <div class="category-grid">
+      <a href="/shop?category=home" class="category-card">
+        <div class="category-icon">🏠</div>
+        <span>Home</span>
+      </a>
+      <a href="/shop?category=kitchen" class="category-card">
+        <div class="category-icon">🍳</div>
+        <span>Kitchen</span>
+      </a>
+      <a href="/shop?category=lifestyle" class="category-card">
+        <div class="category-icon">🧘</div>
+        <span>Lifestyle</span>
+      </a>
+      <a href="/shop?category=stationery" class="category-card">
+        <div class="category-icon">✏️</div>
+        <span>Stationery</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="featured">
+    <h2>Featured Products</h2>
+    <div class="product-grid" id="featured-grid"></div>
+  </section>
+
+  <footer class="footer">
+    <p>© 2024 Novu Store. All rights reserved.</p>
+  </footer>
+
+  <script src="/static/js/session.js"></script>
+  <script src="/static/js/cart.js"></script>
+  <script>
+    async function loadFeatured() {
+      const res = await fetch('/api/products?sort=popularity');
+      const products = await res.json();
+      const top = products.slice(0, 4);
+      const grid = document.getElementById('featured-grid');
+      grid.innerHTML = top.map(p => `
+        <div class="product-card" onclick="window.location='/product/${p.id}'">
+          <img src="${p.image_url}" alt="${p.name}" loading="lazy"/>
+          <div class="product-info">
+            <h3>${p.name}</h3>
+            <div class="product-price">
+              <span class="price">£${p.price.toFixed(2)}</span>
+              ${p.original_price ? `<span class="original-price">£${p.original_price.toFixed(2)}</span>` : ''}
+            </div>
+            <div class="product-rating">
+              ${'★'.repeat(Math.round(p.rating))}${'☆'.repeat(5 - Math.round(p.rating))}
+              <span>(${p.review_count})</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+    loadFeatured();
+  </script>
+  <script src="/static/js/reframe-sdk.js"></script>
+</body>
+</html>

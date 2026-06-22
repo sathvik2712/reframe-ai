@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Cart — Novu Store</title>
+  <link rel="stylesheet" href="/static/css/main.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="logo">Novu Store</a>
+    <div class="nav-links">
+      <a href="/shop">Shop</a>
+      <a href="/cart" class="cart-link">Cart <span id="cart-count" class="cart-badge">0</span></a>
+    </div>
+  </nav>
+
+  <div class="page-layout">
+    <h1>Your Cart</h1>
+
+    <div class="cart-layout">
+      <div class="cart-items" id="cart-items">
+        <p class="loading">Loading cart...</p>
+      </div>
+
+      <div class="cart-summary">
+        <h3>Order Summary</h3>
+        <div class="summary-row">
+          <span>Subtotal</span>
+          <span id="cart-subtotal">£0.00</span>
+        </div>
+        <div class="summary-row">
+          <span>Shipping</span>
+          <span id="cart-shipping">Free</span>
+        </div>
+        <div class="summary-row total">
+          <span>Total</span>
+          <span id="cart-total">£0.00</span>
+        </div>
+        <button class="btn-primary btn-large" onclick="goToCheckout()">
+          Proceed to Checkout
+        </button>
+        <a href="/shop" class="btn-secondary btn-large" style="display:block;text-align:center;margin-top:1rem;">
+          Continue Shopping
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>© 2024 Novu Store. All rights reserved.</p>
+  </footer>
+
+  <script src="/static/js/session.js"></script>
+  <script src="/static/js/cart.js"></script>
+  <script src="/static/js/tracker.js"></script>
+  <script>
+    async function loadCart() {
+      const sessionId = getSessionId();
+      const res = await fetch(`/api/cart/${sessionId}`);
+      const data = await res.json();
+
+      const container = document.getElementById('cart-items');
+
+      if (data.items.length === 0) {
+        container.innerHTML = `
+          <div class="empty-cart">
+            <p>Your cart is empty.</p>
+            <a href="/shop" class="btn-primary">Start Shopping</a>
+          </div>`;
+        document.getElementById('cart-subtotal').textContent = '£0.00';
+        document.getElementById('cart-total').textContent = '£0.00';
+        return;
+      }
+
+      container.innerHTML = data.items.map(item => `
+        <div class="cart-item" id="cart-item-${item.product_id}">
+          <img src="${item.image_url}" alt="${item.name}" />
+          <div class="cart-item-info">
+            <h3>${item.name}</h3>
+            <p class="price">£${item.price.toFixed(2)} each</p>
+          </div>
+          <div class="cart-item-controls">
+            <div class="quantity-selector">
+              <button onclick="updateQty(${item.product_id}, ${item.quantity - 1})">−</button>
+              <span>${item.quantity}</span>
+              <button onclick="updateQty(${item.product_id}, ${item.quantity + 1})">+</button>
+            </div>
+            <p class="subtotal">£${item.subtotal.toFixed(2)}</p>
+            <button class="remove-btn" onclick="removeItem(${item.product_id})">Remove</button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('cart-subtotal').textContent = '£' + data.total.toFixed(2);
+      document.getElementById('cart-total').textContent = '£' + data.total.toFixed(2);
+      document.getElementById('cart-count').textContent = data.count;
+    }
+
+    async function updateQty(productId, newQty) {
+      const sessionId = getSessionId();
+      await fetch('/api/cart', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: sessionId, product_id: productId, quantity: newQty })
+      });
+      loadCart();
+    }
+
+    async function removeItem(productId) {
+      const sessionId = getSessionId();
+      await fetch(`/api/cart/${sessionId}/${productId}`, { method: 'DELETE' });
+      loadCart();
+    }
+
+    function goToCheckout() {
+      const sessionId = getSessionId();
+      const total = document.getElementById('cart-total').textContent;
+      if (total === '£0.00') {
+        alert('Your cart is empty!');
+        return;
+      }
+      window.location.href = '/checkout';
+    }
+
+    loadCart();
+  </script>
+  <script src="/static/js/reframe-sdk.js"></script>
+</body>
+</html>

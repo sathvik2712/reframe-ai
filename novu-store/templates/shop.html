@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Shop — Novu Store</title>
+  <link rel="stylesheet" href="/static/css/main.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <a href="/" class="logo">Novu Store</a>
+    <div class="nav-links">
+      <a href="/shop">Shop</a>
+      <a href="/cart" class="cart-link">Cart <span id="cart-count" class="cart-badge">0</span></a>
+    </div>
+  </nav>
+
+  <div class="shop-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <h3>Filter</h3>
+
+      <div class="filter-group">
+        <label>Category</label>
+        <select id="filter-category">
+          <option value="">All</option>
+          <option value="home">Home</option>
+          <option value="kitchen">Kitchen</option>
+          <option value="lifestyle">Lifestyle</option>
+          <option value="stationery">Stationery</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label>Price Range</label>
+        <div class="price-inputs">
+          <input type="number" id="min-price" placeholder="Min £" min="0"/>
+          <input type="number" id="max-price" placeholder="Max £" min="0"/>
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <label>Sort By</label>
+        <select id="sort-by">
+          <option value="popularity">Popularity</option>
+          <option value="price_asc">Price: Low to High</option>
+          <option value="price_desc">Price: High to Low</option>
+          <option value="rating">Top Rated</option>
+        </select>
+      </div>
+
+      <button class="btn-primary" onclick="applyFilters()">Apply Filters</button>
+      <button class="btn-secondary" onclick="resetFilters()">Reset</button>
+
+      <div class="filter-group" style="margin-top:2rem;">
+        <label>Compare Products</label>
+        <div id="compare-list"></div>
+        <button class="btn-secondary" id="compare-btn" onclick="openCompare()" style="display:none">Compare</button>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="shop-main">
+      <div class="shop-header">
+        <div class="search-bar">
+          <input type="text" id="search-input" placeholder="Search products..." oninput="onSearch()"/>
+        </div>
+        <span id="product-count" class="product-count"></span>
+      </div>
+
+      <div class="product-grid" id="product-grid"></div>
+    </main>
+  </div>
+
+  <!-- Compare Modal -->
+  <div id="compare-modal" class="modal" style="display:none">
+    <div class="modal-content wide">
+      <button class="modal-close" onclick="closeCompare()">✕</button>
+      <h2>Compare Products</h2>
+      <div id="compare-table"></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>© 2024 Novu Store. All rights reserved.</p>
+  </footer>
+
+  <script src="/static/js/session.js"></script>
+  <script src="/static/js/cart.js"></script>
+  <script src="/static/js/tracker.js"></script>
+  <script>
+    let allProducts = [];
+    let compareItems = [];
+    let searchTimeout = null;
+
+    async function loadProducts(params = {}) {
+      const query = new URLSearchParams();
+      if (params.category) query.set('category', params.category);
+      if (params.min_price) query.set('min_price', params.min_price);
+      if (params.max_price) query.set('max_price', params.max_price);
+      if (params.sort) query.set('sort', params.sort);
+      if (params.search) query.set('search', params.search);
+
+      const res = await fetch('/api/products?' + query.toString());
+      allProducts = await res.json();
+      renderProducts(allProducts);
+    }
+
+    function renderProducts(products) {
+      const grid = document.getElementById('product-grid');
+      document.getElementById('product-count').textContent = `${products.length} products`;
+      if (products.length === 0) {
+        grid.innerHTML = '<p class="no-results">No products found.</p>';
+        return;
+      }
+      grid.innerHTML = products.map(p => `
+        <div class="product-card" data-id="${p.id}">
+          <img src="${p.image_url}" alt="${p.name}" loading="lazy" onclick="window.location='/product/${p.id}'"/>
+          <div class="product-info">
+            <h3 onclick="window.location='/product/${p.id}'">${p.name}</h3>
+            <div class="product-meta">
+              <span class="category-tag">${p.category}</span>
+            </div>
+            <div class="product-price">
+              <span class="price">£${p.price.toFixed(2)}</span>
+              ${p.original_price ? `<span class="original-price">£${p.original_price.toFixed(2)}</span>` : ''}
+            </div>
+            <div class="product-rating">
+              ${'★'.repeat(Math.round(p.rating))}${'☆'.repeat(5 - Math.round(p.rating))}
+              <span>(${p.review_count})</span>
+            </div>
+            <div class="card-actions">
+              <button class="btn-primary btn-sm" onclick="addToCart(${p.id}, '${p.name}')">Add to Cart</button>
+              <button class="btn-secondary btn-sm" onclick="toggleCompare(${p.id}, '${p.name}')">Compare</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function applyFilters() {
+      const category = document.getElementById('filter-category').value;
+      const min_price = document.getElementById('min-price').value;
+      const max_price = document.getElementById('max-price').value;
+      const sort = document.getElementById('sort-by').value;
+      const search = document.getElementById('search-input').value;
+      trackEvent('click', { target: 'filter', category, min_price, max_price, sort });
+      loadProducts({ category, min_price, max_price, sort, search });
+    }
+
+    function resetFilters() {
+      document.getElementById('filter-category').value = '';
+      document.getElementById('min-price').value = '';
+      document.getElementById('max-price').value = '';
+      document.getElementById('sort-by').value = 'popularity';
+      document.getElementById('search-input').value = '';
+      loadProducts({ sort: 'popularity' });
+    }
+
+    function onSearch() {
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => {
+        const search = document.getElementById('search-input').value;
+        trackEvent('search', { query_length: search.length });
+        applyFilters();
+      }, 400);
+    }
+
+    function toggleCompare(id, name) {
+      const idx = compareItems.findIndex(i => i.id === id);
+      if (idx > -1) {
+        compareItems.splice(idx, 1);
+      } else {
+        if (compareItems.length >= 3) {
+          alert('You can compare up to 3 products.');
+          return;
+        }
+        compareItems.push({ id, name });
+      }
+      renderCompareList();
+    }
+
+    function renderCompareList() {
+      const list = document.getElementById('compare-list');
+      const btn = document.getElementById('compare-btn');
+      list.innerHTML = compareItems.map(i => `<div class="compare-item">✓ ${i.name}</div>`).join('');
+      btn.style.display = compareItems.length >= 2 ? 'block' : 'none';
+    }
+
+    async function openCompare() {
+      trackEvent('click', { target: 'compare' });
+      const products = await Promise.all(
+        compareItems.map(i => fetch(`/api/products/${i.id}`).then(r => r.json()))
+      );
+      const keys = ['price', 'rating', 'review_count', 'category'];
+      const labels = { price: 'Price', rating: 'Rating', review_count: 'Reviews', category: 'Category' };
+      let html = `<div class="compare-grid" style="grid-template-columns: 150px ${'1fr '.repeat(products.length)}">`;
+      html += `<div class="compare-header"></div>`;
+      products.forEach(p => {
+        html += `<div class="compare-header"><img src="${p.image_url}" style="width:80px;border-radius:8px"/><br/><strong>${p.name}</strong></div>`;
+      });
+      keys.forEach(key => {
+        html += `<div class="compare-label">${labels[key]}</div>`;
+        products.forEach(p => {
+          html += `<div class="compare-cell">${key === 'price' ? '£' + p[key].toFixed(2) : p[key]}</div>`;
+        });
+      });
+      html += '</div>';
+      document.getElementById('compare-table').innerHTML = html;
+      document.getElementById('compare-modal').style.display = 'flex';
+    }
+
+    function closeCompare() {
+      document.getElementById('compare-modal').style.display = 'none';
+    }
+
+    // Read URL params on load
+    const urlParams = new URLSearchParams(window.location.search);
+    const initCategory = urlParams.get('category') || '';
+    if (initCategory) document.getElementById('filter-category').value = initCategory;
+    loadProducts({ category: initCategory, sort: 'popularity' });
+  </script>
+  <script src="/static/js/reframe-sdk.js"></script>
+</body>
+</html>
